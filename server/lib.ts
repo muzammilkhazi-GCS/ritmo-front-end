@@ -63,3 +63,50 @@ export function classifyAuthFailure(status: number, body: unknown): UpstreamFail
   if (status === 401) return { status: 401, detail: typeof detail === 'string' ? detail : 'Not authenticated', endSession: true };
   return null;
 }
+
+// ── Per-user page access ────────────────────────────────────────
+// A page key (route path without the slash) grants the API areas that page needs.
+// `write: false` means read-only access (e.g. Priority Rules may list vendors for its dropdown,
+// but may not create them). The same keys are validated by the backend (console_pages.py).
+type Grant = { prefix: string; write?: boolean };
+
+export const PAGE_GRANTS: Record<string, Grant[]> = {
+  dashboard:          [{ prefix: 'admin/dashboard', write: false }, { prefix: 'admin/bookings', write: false }, { prefix: 'admin/source-systems', write: false }],
+  bookings:           [{ prefix: 'admin/bookings', write: false }, { prefix: 'admin/source-systems', write: false }],
+  analytics:          [{ prefix: 'admin/dashboard', write: false }],
+  schedulers:         [{ prefix: 'iway/schedulers' }],
+  priorities:         [{ prefix: 'admin/priority-rules' }, { prefix: 'admin/source-systems', write: false }, { prefix: 'vendors', write: false }],
+  vendors:            [{ prefix: 'vendors' }],
+  'transport-config': [{ prefix: 'transport-config' }],
+  airports:           [{ prefix: 'airports' }],
+  fleet:              [{ prefix: 'fleet' }, { prefix: 'partners', write: false }],
+  drivers:            [{ prefix: 'drivers' }, { prefix: 'partners', write: false }],
+  partners:           [{ prefix: 'partners' }],
+  hotels:             [{ prefix: 'hotels' }],
+  'fleet-requests':   [{ prefix: 'fleet_requests' }, { prefix: 'partners', write: false }],
+  journeys:           [{ prefix: 'journeys' }, { prefix: 'fleet_requests', write: false }, { prefix: 'fleet', write: false }, { prefix: 'drivers', write: false }],
+  settings:           [{ prefix: 'admin/priority-rules', write: false }, { prefix: 'admin/vehicle-type-mappings', write: false }, { prefix: 'admin/source-systems', write: false }],
+};
+
+export type Access = { isAdmin: boolean; allowedPages: string[] | null };
+
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+
+/**
+ * May this user call `method path` through the proxy?
+ *  - the caller's own identity is always available;
+ *  - user management is administrators only;
+ *  - administrators and unrestricted legacy accounts (allowedPages === null) get the normal allow-list;
+ *  - everyone else only gets what their pages grant.
+ */
+export function canCall(access: Access, method: string, path: string): boolean {
+  if (!isAllowedPath(path)) return false;
+  if (path === 'auth/me' || path === 'admin/me/access') return true;
+  if (under(path, 'admin/users') || under(path, 'admin/pages')) return access.isAdmin;
+  if (access.isAdmin || access.allowedPages === null) return true;
+
+  const readOnly = ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
+  return access.allowedPages.some((page) =>
+    (PAGE_GRANTS[page] ?? []).some((g) => under(path, g.prefix) && (readOnly || g.write !== false))
+  );
+}

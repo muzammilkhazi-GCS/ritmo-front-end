@@ -1,63 +1,103 @@
 import {
   LayoutDashboard, BookOpen, Clock, Plane, Truck, BarChart2, GitBranch, Building2,
-  Car, Users, Handshake, Hotel, ClipboardList, Route, Settings,
+  Car, Users, Handshake, Hotel, ClipboardList, Route, Settings, UserCog,
   type LucideIcon,
 } from 'lucide-react';
 
-export interface NavItem { name: string; href: string; icon: LucideIcon; keywords?: string }
+/** `key` is the route path without the slash and doubles as the permission key (see PAGE_GRANTS in the proxy). */
+export interface NavItem { key: string; name: string; href: string; icon: LucideIcon; keywords?: string }
 export interface NavGroup { title: string; items: NavItem[] }
 
-/** Every page in the app (routes stay reachable by URL). */
-const allGroups: NavGroup[] = [
+const item = (key: string, name: string, icon: LucideIcon, keywords?: string): NavItem =>
+  ({ key, name, href: `/${key}`, icon, keywords });
+
+/** Every grantable page, grouped. Keep keys in step with app/core/console_pages.py in the backend. */
+export const ALL_PAGES: NavGroup[] = [
   {
     title: 'Operations',
     items: [
-      { name: 'Dashboard',  href: '/',          icon: LayoutDashboard, keywords: 'home overview' },
-      { name: 'Bookings',   href: '/bookings',  icon: BookOpen,        keywords: 'trips transfers rides' },
-      { name: 'Analytics',  href: '/analytics', icon: BarChart2,       keywords: 'charts volume' },
-      { name: 'Schedulers', href: '/schedulers', icon: Clock,          keywords: 'jobs cron background' },
+      item('dashboard',  'Dashboard',  LayoutDashboard, 'home overview'),
+      item('bookings',   'Bookings',   BookOpen,        'trips transfers rides'),
+      item('analytics',  'Analytics',  BarChart2,       'charts volume'),
+      item('schedulers', 'Schedulers', Clock,           'jobs cron background'),
     ],
   },
   {
     title: 'Routing',
     items: [
-      { name: 'Priority Rules',   href: '/priorities',       icon: GitBranch, keywords: 'vendor routing airline' },
-      { name: 'Vendors',          href: '/vendors',          icon: Building2, keywords: 'cm channel manager' },
-      { name: 'Transport Config', href: '/transport-config', icon: Truck,     keywords: 'vehicle allocation' },
-      { name: 'Airports',         href: '/airports',         icon: Plane,     keywords: 'iata master data' },
+      item('priorities',       'Priority Rules',   GitBranch, 'vendor routing airline'),
+      item('vendors',          'Vendors',          Building2, 'cm channel manager'),
+      item('transport-config', 'Transport Config', Truck,     'vehicle allocation'),
+      item('airports',         'Airports',         Plane,     'iata master data'),
     ],
   },
   {
     title: 'Fleet',
     items: [
-      { name: 'Vehicles',       href: '/fleet',          icon: Car },
-      { name: 'Drivers',        href: '/drivers',        icon: Users },
-      { name: 'Partners',       href: '/partners',       icon: Handshake },
-      { name: 'Hotels',         href: '/hotels',         icon: Hotel },
-      { name: 'Fleet Requests', href: '/fleet-requests', icon: ClipboardList },
-      { name: 'Journeys',       href: '/journeys',       icon: Route },
+      item('fleet',          'Vehicles',       Car),
+      item('drivers',        'Drivers',        Users),
+      item('partners',       'Partners',       Handshake),
+      item('hotels',         'Hotels',         Hotel),
+      item('fleet-requests', 'Fleet Requests', ClipboardList),
+      item('journeys',       'Journeys',       Route),
     ],
+  },
+  {
+    title: 'Account',
+    items: [item('settings', 'Settings', Settings, 'account profile')],
   },
 ];
 
-/** Groups shown in the sidebar and command palette. */
-const VISIBLE_GROUPS = ['Routing'];
-const HIDDEN_PAGES = ['/transport-config'];
-export const navigation: NavGroup[] = allGroups
-  .filter((g) => VISIBLE_GROUPS.includes(g.title))
-  .map((g) => ({ ...g, items: g.items.filter((i) => !HIDDEN_PAGES.includes(i.href)) }));
+/** Administrators only; never grantable, so it is not part of ALL_PAGES. */
+export const USERS_ITEM: NavItem = item('users', 'Users & Access', UserCog, 'accounts permissions roles');
 
-export const settingsItem: NavItem = { name: 'Settings', href: '/settings', icon: Settings, keywords: 'account profile' };
+/**
+ * What an account sees when no access list has been set for it: administrators, and accounts
+ * created before per-user access existed. Edit here to change the default menu.
+ */
+export const DEFAULT_PAGES = ['priorities', 'vendors', 'airports'];
 
-const flat = navigation.flatMap((g) => g.items.map((i) => ({ ...i, group: g.title })));
+export interface Access { isAdmin: boolean; allowedPages: string[] | null }
+
+/** Pages the account may open (the Users page is handled separately: administrators only). */
+export function allowedKeys(access: Access): Set<string> {
+  return new Set(access.allowedPages ?? DEFAULT_PAGES);
+}
+
+/** Sidebar / command-palette content for this account. */
+export function navigationFor(access: Access): NavGroup[] {
+  const keys = allowedKeys(access);
+  const groups = ALL_PAGES
+    .map((g) => ({ ...g, items: g.items.filter((i) => keys.has(i.key)) }))
+    .filter((g) => g.items.length > 0);
+  if (access.isAdmin) groups.push({ title: 'Administration', items: [USERS_ITEM] });
+  return groups;
+}
+
+const pageKeyOf = (pathname: string) => pathname.split('/').filter(Boolean)[0] ?? '';
+
+/** Unknown paths are left to the 404 page; known pages must be permitted. */
+export function canOpen(access: Access, pathname: string): boolean {
+  const key = pageKeyOf(pathname);
+  if (key === 'users') return access.isAdmin;
+  if (!ALL_PAGES.some((g) => g.items.some((i) => i.key === key))) return true;
+  // Administrators can open any page by URL (it just isn't in their menu); everyone else only what they were given.
+  return access.isAdmin || allowedKeys(access).has(key);
+}
+
+export function firstPage(access: Access): string | null {
+  const first = navigationFor(access)[0]?.items[0];
+  return first ? first.href : null;
+}
 
 export const isActivePath = (href: string, pathname: string) =>
-  href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+  pathname === href || pathname.startsWith(`${href}/`);
+
+const catalogue = [...ALL_PAGES, { title: 'Administration', items: [USERS_ITEM] }]
+  .flatMap((g) => g.items.map((i) => ({ ...i, group: g.title })));
 
 /** Breadcrumb trail ("Routing" / "Vendors") for the current URL. */
 export function crumbsFor(pathname: string): { group: string; name: string } | null {
-  const hit = flat.find((i) => isActivePath(i.href, pathname));
+  const hit = catalogue.find((i) => isActivePath(i.href, pathname));
   return hit ? { group: hit.group, name: hit.name } : null;
 }
-
-export const allNavItems = flat;

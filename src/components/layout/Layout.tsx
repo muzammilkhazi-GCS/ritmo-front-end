@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { cn } from '@/lib/utils';
-import { useMe } from '@/lib/queries';
+import { useAccess } from '@/lib/access';
 import { ChevronLeft, ChevronRight, ChevronDown, Menu, LogOut, Search, User, X } from 'lucide-react';
 import { CommandPalette } from './CommandPalette';
-import { crumbsFor, isActivePath, navigation, type NavItem } from './nav';
+import { crumbsFor, isActivePath, type NavGroup, type NavItem } from './nav';
 
 interface SidebarProps {
+  groups: NavGroup[];
   collapsed: boolean;
   onToggleCollapse: () => void;
   mobileOpen: boolean;
@@ -41,7 +42,7 @@ function NavLink({ item, narrow, onNavigate }: { item: NavItem; narrow: boolean;
   );
 }
 
-export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
+export function Sidebar({ groups, collapsed, onToggleCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
   const narrow = collapsed;
 
   return (
@@ -94,7 +95,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
         <div className={cn('relative mx-4 h-px mb-1 flex-shrink-0', narrow && 'lg:mx-2')} style={{ background: 'linear-gradient(90deg,transparent,#B39661,transparent)', opacity: 0.35 }} />
 
         <nav className="relative flex-1 px-2 py-3 space-y-5 overflow-y-auto scrollbar-dark" aria-label="Main navigation">
-          {navigation.map((group) => (
+          {groups.map((group) => (
             <div key={group.title}>
               <p className={cn('px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/35', narrow && 'lg:hidden')}>{group.title}</p>
               <div className="space-y-0.5">
@@ -128,7 +129,7 @@ export function Header({ onOpenMobile, onOpenPalette }: { onOpenMobile: () => vo
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { data: me } = useMe();
+  const { me } = useAccess();
   const crumbs = crumbsFor(pathname);
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 
@@ -233,6 +234,7 @@ const COLLAPSE_KEY = 'ritmo.sidebar.collapsed';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
+  const { groups } = useAccess();
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; }
   });
@@ -264,12 +266,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-brand-blue focus:px-4 focus:py-2 focus:text-sm focus:text-white">
         Skip to content
       </a>
-      <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapse} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
+      <Sidebar groups={groups} collapsed={collapsed} onToggleCollapse={toggleCollapse} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
       <div className={cn('transition-all duration-300 ease-expo-out', collapsed ? 'lg:pl-16' : 'lg:pl-60')}>
         <Header onOpenMobile={() => setMobileOpen(true)} onOpenPalette={() => setPaletteOpen(true)} />
         <main id="main" tabIndex={-1} className="p-4 lg:p-8 max-w-[1600px] mx-auto focus:outline-none">{children}</main>
       </div>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette groups={groups} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

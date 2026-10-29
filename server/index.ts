@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { classifyAuthFailure, isAllowedPath, jwtExpiry, parseCookie } from './lib';
+import { canCall, classifyAuthFailure, isAllowedPath, jwtExpiry, parseCookie, type Access } from './lib';
 
 dotenv.config({ path: '.env.local' });
 
@@ -118,25 +118,32 @@ app.post('/api/auth/logout', (req, res) => {
 // A cookie that merely *exists* proves nothing: most backend routes only need the API key this
 // proxy adds. So the JWT is confirmed with the backend, and a positive answer is remembered
 // briefly (never past the token's own expiry) to avoid one extra call per request.
-const SESSION_TTL_MS = 30_000;
-const verifiedTokens = new Map<string, number>();
+const SESSION_TTL_MS = 30_000; // also how long a change to someone's page access can take to apply
+const verifiedTokens = new Map<string, { until: number; access: Access }>();
 
-async function verifySession(token: string): Promise<'ok' | 'invalid' | 'unreachable'> {
+type Session = { state: 'ok'; access: Access } | { state: 'invalid' } | { state: 'unreachable' };
+
+async function verifySession(token: string): Promise<Session> {
   const now = Date.now();
   const cached = verifiedTokens.get(token);
-  if (cached && cached > now) return 'ok';
+  if (cached && cached.until > now) return { state: 'ok', access: cached.access };
   verifiedTokens.delete(token);
   try {
-    const r = await fetch(`${BACKEND_URL}/auth/me`, { headers: backendHeaders(token) });
-    if (r.status === 401 || r.status === 403) return 'invalid';
-    if (!r.ok) return 'unreachable';
+    const r = await fetch(`${BACKEND_URL}/admin/me/access`, { headers: backendHeaders(token) });
+    if (r.status === 401 || r.status === 403) return { state: 'invalid' };
+    if (!r.ok) return { state: 'unreachable' };
+    const me: any = await r.json();
+    const access: Access = {
+      isAdmin: !!me.is_admin,
+      allowedPages: Array.isArray(me.allowed_pages) ? me.allowed_pages.map(String) : null,
+    };
     const exp = jwtExpiry(token);
     const until = Math.min(now + SESSION_TTL_MS, exp ? exp * 1000 : Infinity);
     if (verifiedTokens.size > 500) verifiedTokens.clear();
-    verifiedTokens.set(token, until);
-    return 'ok';
+    verifiedTokens.set(token, { until, access });
+    return { state: 'ok', access };
   } catch {
-    return 'unreachable';
+    return { state: 'unreachable' };
   }
 }
 
@@ -146,14 +153,17 @@ app.all('/api/backend/*', express.raw({ type: () => true, limit: '25mb' }), asyn
   if (!token) return res.status(401).json({ detail: 'Not authenticated' });
 
   const session = await verifySession(token);
-  if (session === 'invalid') {
+  if (session.state === 'invalid') {
     res.clearCookie(TOKEN_COOKIE, { path: '/' });
     return res.status(401).json({ detail: 'Not authenticated' });
   }
-  if (session === 'unreachable') return res.status(502).json({ detail: 'Backend is unreachable' });
+  if (session.state === 'unreachable') return res.status(502).json({ detail: 'Backend is unreachable' });
 
   const backendPath = (req.params as Record<string, string>)[0];
   if (!isAllowedPath(backendPath)) return res.status(404).json({ detail: 'Not found' });
+  if (!canCall(session.access, req.method, backendPath)) {
+    return res.status(403).json({ detail: 'You do not have access to this area.' });
+  }
 
   const headers = backendHeaders(token);
   const contentType = req.headers['content-type'];

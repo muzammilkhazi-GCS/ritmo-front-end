@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { CornerDownLeft, LogOut, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { allNavItems } from './nav';
+import type { NavGroup } from './nav';
 
 interface Command {
   id: string;
@@ -15,7 +15,8 @@ interface Command {
 }
 
 /** ⌘K / Ctrl+K launcher: jump to any page, search bookings, sign out. */
-export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CommandPalette({ open, onClose, groups }: { open: boolean; onClose: () => void; groups: NavGroup[] }) {
+  const allNavItems = useMemo(() => groups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.title }))), [groups]);
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -65,7 +66,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     }
     // A typed query is most likely a booking reference, so offer that first.
     return q ? [...extra.filter((c) => c.id === 'search-bookings'), ...pages, ...extra.filter((c) => c.id !== 'search-bookings')] : [...pages, ...extra];
-  }, [query, navigate, onClose]);
+  }, [query, navigate, onClose, allNavItems]);
 
   useEffect(() => setActive(0), [query]);
   useEffect(() => {

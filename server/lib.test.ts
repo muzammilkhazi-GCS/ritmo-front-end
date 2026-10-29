@@ -66,3 +66,63 @@ describe('classifyAuthFailure', () => {
     expect(classifyAuthFailure(500, null)).toBeNull();
   });
 });
+
+import { canCall, PAGE_GRANTS } from './lib';
+
+describe('canCall (per-user page access)', () => {
+  const admin = { isAdmin: true, allowedPages: null };
+  const legacy = { isAdmin: false, allowedPages: null };
+  const ops = (pages: string[]) => ({ isAdmin: false, allowedPages: pages });
+
+  it('lets everyone read their own identity', () => {
+    expect(canCall(ops([]), 'GET', 'admin/me/access')).toBe(true);
+    expect(canCall(ops([]), 'GET', 'auth/me')).toBe(true);
+  });
+
+  it('keeps user management administrator-only', () => {
+    expect(canCall(admin, 'POST', 'admin/users')).toBe(true);
+    expect(canCall(legacy, 'GET', 'admin/users')).toBe(false);
+    expect(canCall(ops(['vendors']), 'GET', 'admin/users/3')).toBe(false);
+    expect(canCall(ops(['vendors']), 'GET', 'admin/pages')).toBe(false);
+  });
+
+  it('gives unrestricted accounts the normal allow-list only', () => {
+    expect(canCall(legacy, 'DELETE', 'vendors/1')).toBe(true);
+    expect(canCall(legacy, 'GET', 'auth/users')).toBe(false);
+  });
+
+  it('grants only the areas of the selected pages', () => {
+    const u = ops(['vendors']);
+    expect(canCall(u, 'POST', 'vendors')).toBe(true);
+    expect(canCall(u, 'PATCH', 'vendors/7')).toBe(true);
+    expect(canCall(u, 'GET', 'airports')).toBe(false);
+    expect(canCall(u, 'GET', 'admin/bookings')).toBe(false);
+    expect(canCall(u, 'GET', 'fleet')).toBe(false);
+  });
+
+  it('makes dropdown data read-only', () => {
+    const u = ops(['priorities']);
+    expect(canCall(u, 'GET', 'vendors')).toBe(true);
+    expect(canCall(u, 'POST', 'vendors')).toBe(false);
+    expect(canCall(u, 'DELETE', 'vendors/1')).toBe(false);
+    expect(canCall(u, 'POST', 'admin/priority-rules')).toBe(true);
+    expect(canCall(u, 'POST', 'admin/source-systems')).toBe(false);
+  });
+
+  it('does not match on a shared name prefix', () => {
+    expect(canCall(ops(['fleet']), 'GET', 'fleet_requests')).toBe(false);
+    expect(canCall(ops(['fleet-requests']), 'GET', 'fleet')).toBe(false);
+  });
+
+  it('denies unknown page keys and traversal', () => {
+    expect(canCall(ops(['nope']), 'GET', 'vendors')).toBe(false);
+    expect(canCall(admin, 'GET', 'vendors/../auth/users')).toBe(false);
+  });
+
+  it('has a grant list for every console page', () => {
+    expect(Object.keys(PAGE_GRANTS).sort()).toEqual([
+      'airports', 'analytics', 'bookings', 'dashboard', 'drivers', 'fleet', 'fleet-requests', 'hotels',
+      'journeys', 'partners', 'priorities', 'schedulers', 'settings', 'transport-config', 'vendors',
+    ]);
+  });
+});

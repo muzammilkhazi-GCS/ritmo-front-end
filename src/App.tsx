@@ -4,6 +4,8 @@ import { Layout } from '@/components/layout/Layout';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import LoginPage from '@/pages/Login';
 import NotFoundPage from '@/pages/NotFound';
+import NoAccessPage from '@/pages/NoAccess';
+import { useAccess } from '@/lib/access';
 
 // One chunk per page: recharts, the booking detail view etc. only load when visited.
 const DashboardPage = lazy(() => import('@/pages/Dashboard'));
@@ -21,6 +23,7 @@ const HotelsPage = lazy(() => import('@/pages/Hotels'));
 const FleetRequestsPage = lazy(() => import('@/pages/FleetRequests'));
 const JourneysPage = lazy(() => import('@/pages/Journeys'));
 const SettingsPage = lazy(() => import('@/pages/Settings'));
+const UsersPage = lazy(() => import('@/pages/Users'));
 
 function PageFallback() {
   return (
@@ -32,14 +35,29 @@ function PageFallback() {
   );
 }
 
+/** Lands on the first page this account may open ("/" has no content of its own). */
+function Home() {
+  const { home, access, isLoading } = useAccess();
+  if (isLoading || !access) return <PageFallback />;
+  return home ? <Navigate to={home} replace /> : <NoAccessPage />;
+}
+
 function AppLayout() {
   const { pathname } = useLocation();
+  const { access, isLoading, isError, canOpen } = useAccess();
+
+  let content: React.ReactNode;
+  if (isLoading) content = <PageFallback />;
+  else if (isError || !access) content = <NoAccessPage unreachable />;
+  else if (!canOpen(pathname)) content = <NoAccessPage />;
+  else content = <Outlet />;
+
   return (
     <Layout>
       <ErrorBoundary resetKey={pathname}>
         <Suspense fallback={<PageFallback />}>
           <div key={pathname} className="page-enter">
-            <Outlet />
+            {content}
           </div>
         </Suspense>
       </ErrorBoundary>
@@ -54,7 +72,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<AppLayout />}>
-        <Route path="/" element={<Navigate to="/priorities" replace />} />
+        <Route path="/" element={<Home />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/bookings" element={<BookingsPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
@@ -70,6 +88,7 @@ export default function App() {
         <Route path="/fleet-requests" element={<FleetRequestsPage />} />
         <Route path="/journeys" element={<JourneysPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/users" element={<UsersPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

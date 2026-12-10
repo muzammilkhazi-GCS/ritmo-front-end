@@ -20,6 +20,7 @@ const fields: FieldDef[] = [
 export default function HotelsPage() {
   return (
     <ResourcePage<Hotel>
+      eyebrow="Fleet"
       title="Hotels"
       description="Hotel registry for pickup and drop locations"
       noun="Hotel"

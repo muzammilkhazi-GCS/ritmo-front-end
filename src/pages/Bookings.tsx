@@ -9,8 +9,9 @@ import { Input, Select } from '@/components/ui/Input';
 import { Table, Column, Pagination } from '@/components/ui/Table';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { bookingApi, errorMessage } from '@/lib/api';
+import { bookingApi, bookingHistoryApi, errorMessage } from '@/lib/api';
 import { queryKeys, useBookings, useSourceSystems } from '@/lib/queries';
+import type { BookingAttempt } from '@/types';
 import { toCsv } from '@/lib/csv';
 import { useToast } from '@/components/ui/Toast';
 import { formatDate, formatDateTime, getCMProviderLabel, getSourceSystemLabel } from '@/lib/utils';
@@ -266,6 +267,48 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+const AUTO_SOURCES = new Set(['ai_irrops', 'ix_irrops', 'ey_class', '6e_irrops']);
+
+function AttemptTimeline({ ritmoId }: { ritmoId: string }) {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['booking-history', ritmoId],
+    queryFn: () => bookingHistoryApi.list(ritmoId).then((r) => r.data),
+  });
+  if (isLoading) return <div className="animate-pulse h-16 skeleton rounded" />;
+  if (error || !data || data.length <= 1) return null;
+  return (
+    <Section title="Attempt History">
+      <div className="sm:col-span-3 space-y-2">
+        {data.map((a: BookingAttempt) => (
+          <div key={a.id} className="flex gap-3 items-start text-sm">
+            <div
+              className={`mt-1 w-2 h-2 rounded-full flex-shrink-0 ${
+                a.status === 'booked' || a.status === 'confirmed'
+                  ? 'bg-success'
+                  : a.status === 'failed' || a.status === 'rejected'
+                  ? 'bg-danger'
+                  : 'bg-ops-line'
+              }`}
+            />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-medium capitalize">{a.status ?? 'unknown'}</span>
+                {a.cm_provider && <span className="text-xs text-text-secondary">{a.cm_provider}</span>}
+                {a.cm_order_id && <span className="font-mono text-xs text-text-tertiary">{a.cm_order_id}</span>}
+                {a.is_active && <span className="text-xs text-brand-blue">current</span>}
+              </div>
+              {a.error_detail && (
+                <p className="text-xs text-danger mt-0.5">{a.error_detail}</p>
+              )}
+              <p className="text-xs text-text-tertiary mt-0.5">{formatDateTime(a.created_at)}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function BookingDetailView({ booking: b, loading }: { booking: BookingDetail; loading: boolean }) {
   return (
     <div className="space-y-6">
@@ -293,7 +336,7 @@ function BookingDetailView({ booking: b, loading }: { booking: BookingDetail; lo
       {!loading && (
         <>
           {b.error_detail && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{b.error_detail}</div>
+            <div className="p-3 rounded-lg bg-danger-soft border border-danger/20 text-sm text-danger">{b.error_detail}</div>
           )}
 
           <Section title="Passenger">
@@ -337,6 +380,10 @@ function BookingDetailView({ booking: b, loading }: { booking: BookingDetail; lo
               <Row label="Remarks" value={b.remarks} />
               <Row label="Cancel reason" value={b.cancel_reason} />
             </Section>
+          )}
+
+          {AUTO_SOURCES.has(b.source_system) && (
+            <AttemptTimeline ritmoId={b.ritmo_booking_id} />
           )}
 
           <div className="grid gap-4 md:grid-cols-2">

@@ -184,7 +184,7 @@ export default function TransportConfigPage() {
           <Button variant="ghost" size="sm" onClick={() => openEdit(c)} aria-label="Edit configuration">
             <Pencil className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" onClick={() => setToDelete(c)} aria-label="Delete configuration">
+          <Button variant="ghost" size="sm" className="text-danger hover:bg-danger-soft" onClick={() => setToDelete(c)} aria-label="Delete configuration">
             <Trash2 className="h-4 w-4" />
           </Button>
         </>
@@ -196,7 +196,7 @@ export default function TransportConfigPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Routing"
-        title="Transport Config"
+        title="Transport Config (Legacy iWay)"
         description="Vehicle allocation rules per flight class and channel manager"
         actions={
           <>
@@ -218,7 +218,7 @@ export default function TransportConfigPage() {
       </label>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700" role="alert">
+        <div className="p-3 rounded-lg bg-danger-soft border border-danger/20 text-sm text-danger" role="alert">
           {error}
         </div>
       )}
@@ -258,7 +258,7 @@ export default function TransportConfigPage() {
             </label>
           </div>
           {formError && (
-            <p className="text-sm text-red-600" role="alert">
+            <p className="text-sm text-danger" role="alert">
               {formError}
             </p>
           )}
@@ -290,7 +290,7 @@ export default function TransportConfigPage() {
       <ConfirmDialog
         isOpen={confirmSeed}
         title="Seed defaults"
-        message="Seed the default transport configuration? This only works while the table is empty."
+        message="Seed the default transport configuration? This only works when the table is empty — delete all existing records first."
         confirmLabel="Seed"
         onCancel={() => setConfirmSeed(false)}
         onConfirm={seed}

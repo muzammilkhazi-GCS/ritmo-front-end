@@ -113,7 +113,7 @@ export default function SchedulersPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="animate-rise-in space-y-6">
       <PageHeader
         eyebrow="Operations"
         title="Schedulers"

@@ -1,0 +1,9 @@
+{
+  "/_not-found/page": "app/_not-found/page.js",
+  "/api/backend/[...path]/route": "app/api/backend/[...path]/route.js",
+  "/(app)/page": "app/(app)/page.js",
+  "/(app)/journeys/page": "app/(app)/journeys/page.js",
+  "/(app)/drivers/page": "app/(app)/drivers/page.js",
+  "/(app)/partners/page": "app/(app)/partners/page.js",
+  "/(app)/schedulers/page": "app/(app)/schedulers/page.js"
+}

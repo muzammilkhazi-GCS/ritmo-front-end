@@ -27,8 +27,9 @@ const fields: FieldDef[] = [
 export default function FleetPage() {
   return (
     <ResourcePage<Vehicle>
+      eyebrow="Fleet"
       title="Vehicles"
-      description="Fleet inventory"
+      description="Fleet inventory — vehicles and their current status"
       noun="Vehicle"
       endpoint="/fleet"
       fields={fields}

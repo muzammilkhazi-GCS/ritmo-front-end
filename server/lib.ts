@@ -5,6 +5,8 @@
 export const ALLOWED_PREFIXES = [
   'admin', 'airports', 'transport-config', 'iway', 'vendors', 'fleet', 'drivers',
   'partners', 'hotels', 'fleet_requests', 'journeys', 'auth/me',
+  // Auto Planner + callback outbox are under admin/* which is already covered,
+  // but kept explicit here for documentation clarity.
 ];
 
 export const isAllowedPath = (p: string) =>
@@ -71,24 +73,34 @@ export function classifyAuthFailure(status: number, body: unknown): UpstreamFail
 type Grant = { prefix: string; write?: boolean };
 
 export const PAGE_GRANTS: Record<string, Grant[]> = {
-  dashboard:          [{ prefix: 'admin/dashboard', write: false }, { prefix: 'admin/bookings', write: false }, { prefix: 'admin/source-systems', write: false }],
-  bookings:           [{ prefix: 'admin/bookings', write: false }, { prefix: 'admin/source-systems', write: false }],
-  analytics:          [{ prefix: 'admin/dashboard', write: false }],
-  schedulers:         [{ prefix: 'iway/schedulers' }],
-  priorities:         [{ prefix: 'admin/priority-rules' }, { prefix: 'admin/source-systems', write: false }, { prefix: 'vendors', write: false }],
-  vendors:            [{ prefix: 'vendors' }],
-  'transport-config': [{ prefix: 'transport-config' }],
-  airports:           [{ prefix: 'airports' }],
-  fleet:              [{ prefix: 'fleet' }, { prefix: 'partners', write: false }],
-  drivers:            [{ prefix: 'drivers' }, { prefix: 'partners', write: false }],
-  partners:           [{ prefix: 'partners' }],
-  hotels:             [{ prefix: 'hotels' }],
-  'fleet-requests':   [{ prefix: 'fleet_requests' }, { prefix: 'partners', write: false }],
-  journeys:           [{ prefix: 'journeys' }, { prefix: 'fleet_requests', write: false }, { prefix: 'fleet', write: false }, { prefix: 'drivers', write: false }],
-  settings:           [{ prefix: 'admin/priority-rules', write: false }, { prefix: 'admin/vehicle-type-mappings', write: false }, { prefix: 'admin/source-systems', write: false }],
+  dashboard:            [{ prefix: 'admin/dashboard', write: false }, { prefix: 'admin/bookings', write: false }, { prefix: 'admin/source-systems', write: false }],
+  bookings:             [{ prefix: 'admin/bookings', write: false }, { prefix: 'admin/source-systems', write: false }],
+  analytics:            [{ prefix: 'admin/dashboard', write: false }],
+  schedulers:           [{ prefix: 'iway/schedulers' }],
+  priorities:           [{ prefix: 'admin/priority-rules' }, { prefix: 'admin/source-systems', write: false }, { prefix: 'vendors', write: false }],
+  'source-systems':     [{ prefix: 'admin/source-systems' }],
+  vendors:              [{ prefix: 'vendors' }],
+  'transport-config':   [{ prefix: 'transport-config' }],
+  airports:             [{ prefix: 'airports' }],
+  fleet:                [{ prefix: 'fleet' }, { prefix: 'partners', write: false }],
+  drivers:              [{ prefix: 'drivers' }, { prefix: 'partners', write: false }],
+  partners:             [{ prefix: 'partners' }],
+  hotels:               [{ prefix: 'hotels' }],
+  'fleet-requests':     [{ prefix: 'fleet_requests' }, { prefix: 'partners', write: false }],
+  journeys:             [{ prefix: 'journeys' }, { prefix: 'fleet_requests', write: false }, { prefix: 'fleet', write: false }, { prefix: 'drivers', write: false }],
+  settings:             [{ prefix: 'admin/priority-rules', write: false }, { prefix: 'admin/vehicle-type-mappings', write: false }, { prefix: 'admin/source-systems', write: false }],
+  // Auto Planner group
+  'auto-vehicles':      [{ prefix: 'admin/auto-planner/vehicles' }, { prefix: 'admin/vehicle-type-mappings' }],
+  'auto-cabin-rules':   [{ prefix: 'admin/auto-planner/cabin-rules' }, { prefix: 'admin/auto-planner/vehicles', write: false }, { prefix: 'admin/source-systems', write: false }],
+  'auto-settings':      [{ prefix: 'admin/auto-planner/settings' }],
+  // Operations
+  'callback-outbox':    [{ prefix: 'admin/callback-outbox' }],
+  // Audit log is admin-only in the UI (not in ALL_PAGES), but every page needs write
+  // access to POST /admin/audit-log after mutations.
+  'audit-log':          [{ prefix: 'admin/audit-log' }],
 };
 
-export type Access = { isAdmin: boolean; allowedPages: string[] | null };
+export type Access = { isAdmin: boolean; allowedPages: string[] | null; username?: string };
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
@@ -102,7 +114,9 @@ const under = (path: string, prefix: string) => path === prefix || path.startsWi
 export function canCall(access: Access, method: string, path: string): boolean {
   if (!isAllowedPath(path)) return false;
   if (path === 'auth/me' || path === 'admin/me/access') return true;
+  if (under(path, 'admin/audit-log') && method.toUpperCase() === 'POST') return true; // any logged-in user may write audit entries
   if (under(path, 'admin/users') || under(path, 'admin/pages')) return access.isAdmin;
+  if (under(path, 'admin/audit-log')) return access.isAdmin; // only admins may read the full log
   if (access.isAdmin || access.allowedPages === null) return true;
 
   const readOnly = ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());

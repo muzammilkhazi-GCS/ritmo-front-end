@@ -121,8 +121,21 @@ describe('canCall (per-user page access)', () => {
 
   it('has a grant list for every console page', () => {
     expect(Object.keys(PAGE_GRANTS).sort()).toEqual([
-      'airports', 'analytics', 'bookings', 'dashboard', 'drivers', 'fleet', 'fleet-requests', 'hotels',
-      'journeys', 'partners', 'priorities', 'schedulers', 'settings', 'transport-config', 'vendors',
+      'airports', 'analytics', 'audit-log', 'auto-cabin-rules', 'auto-settings', 'auto-vehicles',
+      'bookings', 'callback-outbox', 'dashboard', 'drivers', 'fleet', 'fleet-requests', 'hotels',
+      'journeys', 'partners', 'priorities', 'schedulers', 'settings', 'source-systems',
+      'transport-config', 'vendors',
     ]);
+  });
+
+  it('allows any authenticated user to POST audit log entries', () => {
+    expect(canCall(ops([]), 'POST', 'admin/audit-log')).toBe(true);
+    expect(canCall(ops(['vendors']), 'POST', 'admin/audit-log')).toBe(true);
+  });
+
+  it('restricts reading the audit log to administrators', () => {
+    expect(canCall(admin, 'GET', 'admin/audit-log')).toBe(true);
+    expect(canCall(ops(['vendors']), 'GET', 'admin/audit-log')).toBe(false);
+    expect(canCall(legacy, 'GET', 'admin/audit-log')).toBe(false);
   });
 });

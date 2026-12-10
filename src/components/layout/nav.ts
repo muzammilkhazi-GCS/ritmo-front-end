@@ -1,6 +1,7 @@
 import {
   LayoutDashboard, BookOpen, Clock, Plane, Truck, BarChart2, GitBranch, Building2,
   Car, Users, Handshake, Hotel, ClipboardList, Route, Settings, UserCog,
+  Bus, Layers, SlidersHorizontal, Inbox, ScrollText, Radio,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -16,19 +17,29 @@ export const ALL_PAGES: NavGroup[] = [
   {
     title: 'Operations',
     items: [
-      item('dashboard',  'Dashboard',  LayoutDashboard, 'home overview'),
-      item('bookings',   'Bookings',   BookOpen,        'trips transfers rides'),
-      item('analytics',  'Analytics',  BarChart2,       'charts volume'),
-      item('schedulers', 'Schedulers', Clock,           'jobs cron background'),
+      item('dashboard',       'Dashboard',        LayoutDashboard, 'home overview'),
+      item('bookings',        'Bookings',         BookOpen,        'trips transfers rides'),
+      item('analytics',       'Analytics',        BarChart2,       'charts volume'),
+      item('schedulers',      'Schedulers',       Clock,           'jobs cron background'),
+      item('callback-outbox', 'Callback Outbox',  Inbox,           'delivery dead retry'),
     ],
   },
   {
     title: 'Routing',
     items: [
-      item('priorities',       'Priority Rules',   GitBranch, 'vendor routing airline'),
-      item('vendors',          'Vendors',          Building2, 'cm channel manager'),
-      item('transport-config', 'Transport Config', Truck,     'vehicle allocation'),
-      item('airports',         'Airports',         Plane,     'iata master data'),
+      item('priorities',       'Priority Rules',           GitBranch, 'vendor routing airline'),
+      item('vendors',          'Vendors',                  Building2, 'cm channel manager'),
+      item('source-systems',   'Source Systems',           Radio,     'airline irrops booking source'),
+      item('transport-config', 'Transport Config (Legacy iWay)', Truck, 'vehicle allocation iway'),
+      item('airports',         'Airports',                 Plane,     'iata master data'),
+    ],
+  },
+  {
+    title: 'Auto Planner',
+    items: [
+      item('auto-vehicles',    'Vehicles',         Bus,              'auto transport seats cost cm mapping'),
+      item('auto-cabin-rules', 'Cabin Rules',      Layers,           'cabin group class'),
+      item('auto-settings',    'Settings',         SlidersHorizontal,'planner config'),
     ],
   },
   {
@@ -50,6 +61,7 @@ export const ALL_PAGES: NavGroup[] = [
 
 /** Administrators only; never grantable, so it is not part of ALL_PAGES. */
 export const USERS_ITEM: NavItem = item('users', 'Users & Access', UserCog, 'accounts permissions roles');
+export const AUDIT_LOG_ITEM: NavItem = item('audit-log', 'Audit Log', ScrollText, 'changes history who did what');
 
 /**
  * What an account sees when no access list has been set for it: administrators, and accounts
@@ -66,12 +78,13 @@ export function allowedKeys(access: Access): Set<string> {
 
 /** Sidebar / command-palette content for this account. */
 export function navigationFor(access: Access): NavGroup[] {
+  if (access.isAdmin) {
+    return [...ALL_PAGES, { title: 'Administration', items: [USERS_ITEM, AUDIT_LOG_ITEM] }];
+  }
   const keys = allowedKeys(access);
-  const groups = ALL_PAGES
+  return ALL_PAGES
     .map((g) => ({ ...g, items: g.items.filter((i) => keys.has(i.key)) }))
     .filter((g) => g.items.length > 0);
-  if (access.isAdmin) groups.push({ title: 'Administration', items: [USERS_ITEM] });
-  return groups;
 }
 
 const pageKeyOf = (pathname: string) => pathname.split('/').filter(Boolean)[0] ?? '';
@@ -93,7 +106,7 @@ export function firstPage(access: Access): string | null {
 export const isActivePath = (href: string, pathname: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
-const catalogue = [...ALL_PAGES, { title: 'Administration', items: [USERS_ITEM] }]
+const catalogue = [...ALL_PAGES, { title: 'Administration', items: [USERS_ITEM, AUDIT_LOG_ITEM] }]
   .flatMap((g) => g.items.map((i) => ({ ...i, group: g.title })));
 
 /** Breadcrumb trail ("Routing" / "Vendors") for the current URL. */

@@ -30,8 +30,9 @@ const fields: FieldDef[] = [
 export default function DriversPage() {
   return (
     <ResourcePage<Driver>
+      eyebrow="Fleet"
       title="Drivers"
-      description="Driver profiles and partner assignment"
+      description="Driver profiles and partner assignments"
       noun="Driver"
       endpoint="/drivers"
       fields={fields}

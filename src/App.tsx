@@ -24,6 +24,12 @@ const FleetRequestsPage = lazy(() => import('@/pages/FleetRequests'));
 const JourneysPage = lazy(() => import('@/pages/Journeys'));
 const SettingsPage = lazy(() => import('@/pages/Settings'));
 const UsersPage = lazy(() => import('@/pages/Users'));
+const AutoVehiclesPage = lazy(() => import('@/pages/AutoVehicles'));
+const AutoCabinRulesPage = lazy(() => import('@/pages/AutoCabinRules'));
+const AutoSettingsPage = lazy(() => import('@/pages/AutoSettings'));
+const CallbackOutboxPage = lazy(() => import('@/pages/CallbackOutbox'));
+const AuditLogPage = lazy(() => import('@/pages/AuditLog'));
+const SourceSystemsPage = lazy(() => import('@/pages/SourceSystems'));
 
 function PageFallback() {
   return (
@@ -89,6 +95,12 @@ export default function App() {
         <Route path="/journeys" element={<JourneysPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/users" element={<UsersPage />} />
+        <Route path="/auto-vehicles" element={<AutoVehiclesPage />} />
+        <Route path="/auto-cabin-rules" element={<AutoCabinRulesPage />} />
+        <Route path="/auto-settings" element={<AutoSettingsPage />} />
+        <Route path="/callback-outbox" element={<CallbackOutboxPage />} />
+        <Route path="/audit-log" element={<AuditLogPage />} />
+        <Route path="/source-systems" element={<SourceSystemsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

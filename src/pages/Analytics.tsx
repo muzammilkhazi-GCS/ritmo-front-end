@@ -52,7 +52,7 @@ export default function AnalyticsPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="animate-rise-in space-y-6">
       <PageHeader
         eyebrow="Operations"
         title="Analytics"
@@ -70,7 +70,7 @@ export default function AnalyticsPage() {
       />
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700" role="alert">
+        <div className="p-3 rounded-lg bg-danger-soft border border-danger/20 text-sm text-danger" role="alert">
           Failed to load analytics
         </div>
       )}

@@ -16,8 +16,9 @@ describe('navigationFor', () => {
   it('never shows the Users page to an operator, whatever the list says', () => {
     expect(hrefs(ops(['users', 'vendors']))).toEqual(['/vendors']);
   });
-  it('gives administrators the default menu plus Users', () => {
-    expect(hrefs(admin)).toEqual(['/priorities', '/vendors', '/airports', '/users']);
+  it('gives administrators every page in the catalogue plus Users and Audit Log', () => {
+    const allHrefs = ALL_PAGES.flatMap((g) => g.items.map((i) => i.href));
+    expect(hrefs(admin)).toEqual([...allHrefs, '/users', '/audit-log']);
   });
   it('gives unconfigured accounts the default menu without Users', () => {
     expect(hrefs(legacy).sort()).toEqual(DEFAULT_PAGES.map((k) => `/${k}`).sort());

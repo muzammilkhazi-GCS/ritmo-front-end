@@ -61,6 +61,7 @@ const actions: RowAction<FleetRequest>[] = [
 export default function FleetRequestsPage() {
   return (
     <ResourcePage<FleetRequest>
+      eyebrow="Fleet"
       title="Fleet Requests"
       description="Transfer requests and their lifecycle"
       noun="Fleet request"

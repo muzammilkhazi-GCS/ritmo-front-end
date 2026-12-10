@@ -133,7 +133,7 @@ export default function DashboardPage() {
   const inFlight = (by.pending ?? 0) + (by.booked ?? 0) + (by.modified ?? 0);
 
   return (
-    <div className="space-y-6">
+    <div className="animate-rise-in space-y-6">
       <PageHeader
         eyebrow="Overview"
         title={me?.username ? `${greeting()}, ${me.username}` : 'Dashboard'}

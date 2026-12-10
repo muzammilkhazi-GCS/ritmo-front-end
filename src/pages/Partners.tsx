@@ -40,6 +40,7 @@ const fields: FieldDef[] = [
 export default function PartnersPage() {
   return (
     <ResourcePage<Partner>
+      eyebrow="Fleet"
       title="Partners"
       description="Channel partners and their integration credentials"
       noun="Partner"

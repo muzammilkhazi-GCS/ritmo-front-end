@@ -136,6 +136,7 @@ async function verifySession(token: string): Promise<Session> {
     const access: Access = {
       isAdmin: !!me.is_admin,
       allowedPages: Array.isArray(me.allowed_pages) ? me.allowed_pages.map(String) : null,
+      username: typeof me.username === 'string' ? me.username : undefined,
     };
     const exp = jwtExpiry(token);
     const until = Math.min(now + SESSION_TTL_MS, exp ? exp * 1000 : Infinity);
@@ -166,6 +167,9 @@ app.all('/api/backend/*', express.raw({ type: () => true, limit: '25mb' }), asyn
   }
 
   const headers = backendHeaders(token);
+  // Inject the validated username so the backend can record it in audit logs without
+  // trusting the browser. The value comes from the JWT the backend itself issued.
+  if (session.access.username) headers['X-Console-User'] = session.access.username;
   const contentType = req.headers['content-type'];
   if (contentType) headers['Content-Type'] = contentType;
 

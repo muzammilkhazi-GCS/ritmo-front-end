@@ -218,7 +218,7 @@ export default function AirportsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="animate-rise-in space-y-6">
       <PageHeader
         eyebrow="Routing"
         title="Airports"
@@ -348,7 +348,7 @@ export default function AirportsPage() {
                 id="is_active"
                 checked={formData.is_active}
                 onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                className="h-4 w-4 rounded border-border text-brand-blue focus:ring-brand-blue"
+                className="h-4 w-4 rounded border-border accent-brand-blue focus:ring-brand-blue"
               />
               <label htmlFor="is_active" className="text-sm font-medium text-text-primary">
                 Active

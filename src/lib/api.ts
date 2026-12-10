@@ -61,6 +61,15 @@ import type {
   SourceSystemInfo,
   Airport,
   TransportConfig,
+  AutoVehicle,
+  AutoCabinRule,
+  AutoSetting,
+  AutoSettingKey,
+  CallbackOutboxResponse,
+  CallbackOutbox,
+  PriorityRuleCheck,
+  BookingAttempt,
+  AuditEntry,
 } from '@/types';
 
 export const bookingApi = {
@@ -78,8 +87,74 @@ export const priorityApi = {
   update: (id: number, data: Partial<PriorityRuleInput>) =>
     api.patch<PriorityRule>(`/admin/priority-rules/${id}`, data),
   delete: (id: number) => api.delete(`/admin/priority-rules/${id}`),
+  check: (id: number) => api.get<PriorityRuleCheck>(`/admin/priority-rules/${id}/check`),
   vehicleMappings: () => api.get<VehicleTypeMapping[]>('/admin/vehicle-type-mappings'),
   sourceSystems: () => api.get<SourceSystemInfo[]>('/admin/source-systems'),
+};
+
+export const sourceSystemApi = {
+  list: () => api.get<SourceSystemInfo[]>('/admin/source-systems'),
+  create: (data: { value: string; label?: string; cm_provider: string; sync_dispatch: boolean }) =>
+    api.post<SourceSystemInfo>('/admin/source-systems', data),
+  update: (id: number, data: { value: string; label?: string; cm_provider: string; sync_dispatch: boolean }) =>
+    api.patch<SourceSystemInfo>(`/admin/source-systems/${id}`, data),
+  delete: (id: number) => api.delete(`/admin/source-systems/${id}`),
+};
+
+export const vehicleMappingApi = {
+  list: () => api.get<VehicleTypeMapping[]>('/admin/vehicle-type-mappings'),
+  create: (data: Omit<VehicleTypeMapping, 'id'>) =>
+    api.post<VehicleTypeMapping>('/admin/vehicle-type-mappings', data),
+  update: (id: number, data: Omit<VehicleTypeMapping, 'id'>) =>
+    api.patch<VehicleTypeMapping>(`/admin/vehicle-type-mappings/${id}`, data),
+  delete: (id: number) => api.delete(`/admin/vehicle-type-mappings/${id}`),
+};
+
+export const autoVehicleApi = {
+  list: (params?: { active_only?: boolean }) =>
+    api.get<AutoVehicle[]>('/admin/auto-planner/vehicles', { params }),
+  create: (data: Omit<AutoVehicle, 'id'>) =>
+    api.post<AutoVehicle>('/admin/auto-planner/vehicles', data),
+  update: (id: number, data: Omit<AutoVehicle, 'id'>) =>
+    api.patch<AutoVehicle>(`/admin/auto-planner/vehicles/${id}`, data),
+  delete: (id: number) => api.delete(`/admin/auto-planner/vehicles/${id}`),
+};
+
+export const autoCabinRuleApi = {
+  list: (source_system: string) =>
+    api.get<AutoCabinRule[]>('/admin/auto-planner/cabin-rules', { params: { source_system } }),
+  configuredSources: () =>
+    api.get<string[]>('/admin/auto-planner/cabin-rules/configured-sources'),
+  init: (source_system: string, copy_from?: string) =>
+    api.post('/admin/auto-planner/cabin-rules/init', null, { params: { source_system, copy_from } }),
+  removeConfig: (source_system: string) =>
+    api.delete('/admin/auto-planner/cabin-rules/config', { params: { source_system } }),
+  create: (data: Omit<AutoCabinRule, 'id'>) =>
+    api.post<AutoCabinRule>('/admin/auto-planner/cabin-rules', data),
+  update: (id: number, data: Omit<AutoCabinRule, 'id'>) =>
+    api.patch<AutoCabinRule>(`/admin/auto-planner/cabin-rules/${id}`, data),
+  delete: (id: number) => api.delete(`/admin/auto-planner/cabin-rules/${id}`),
+};
+
+export const autoSettingApi = {
+  list: () => api.get<AutoSetting[]>('/admin/auto-planner/settings'),
+  listKeys: () => api.get<AutoSettingKey[]>('/admin/auto-planner/settings/keys'),
+  create: (data: Omit<AutoSetting, 'id'>) =>
+    api.post<AutoSetting>('/admin/auto-planner/settings', data),
+  update: (id: number, data: Omit<AutoSetting, 'id'>) =>
+    api.patch<AutoSetting>(`/admin/auto-planner/settings/${id}`, data),
+  delete: (id: number) => api.delete(`/admin/auto-planner/settings/${id}`),
+};
+
+export const callbackOutboxApi = {
+  list: (params?: { status?: string; page?: number; limit?: number }) =>
+    api.get<CallbackOutboxResponse>('/admin/callback-outbox', { params }),
+  retry: (id: number) => api.post<CallbackOutbox>(`/admin/callback-outbox/${id}/retry`),
+};
+
+export const bookingHistoryApi = {
+  list: (ritmoId: string) =>
+    api.get<BookingAttempt[]>(`/admin/bookings/${encodeURIComponent(ritmoId)}/history`),
 };
 
 export const vendorApi = {
@@ -121,6 +196,29 @@ export const transportConfigApi = {
   delete: (flightClass: string, cmProvider = 'iway') =>
     api.delete(`/transport-config/${flightClass}`, { params: { cm_provider: cmProvider } }),
   seed: () => api.post('/transport-config/seed'),
+};
+
+export const auditApi = {
+  log: (entry: {
+    action: string;
+    resource_type: string;
+    resource_id?: string | number | null;
+    description?: string;
+  }) =>
+    api.post('/admin/audit-log', {
+      ...entry,
+      resource_id: entry.resource_id != null ? String(entry.resource_id) : null,
+    }).catch(() => { /* best-effort — never break the UI for a failed audit write */ }),
+
+  list: (params?: {
+    username?: string;
+    resource_type?: string;
+    action?: string;
+    from_date?: string;
+    to_date?: string;
+    page?: number;
+    limit?: number;
+  }) => api.get<{ total: number; items: AuditEntry[] }>('/admin/audit-log', { params }),
 };
 
 export default api;

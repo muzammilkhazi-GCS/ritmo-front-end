@@ -85,6 +85,7 @@ export interface PriorityRule {
   source_system: string;
   airline: string;
   airport_code: string | null;
+  vehicle_type: string | null;
   priority_order: number;
   cm_provider: string;
   vendor_id: number | null;
@@ -98,6 +99,7 @@ export interface PriorityRuleInput {
   source_system: string;
   airline: string;
   airport_code: string | null;
+  vehicle_type: string | null;
   priority_order: number;
   cm_provider: string;
   vendor_id: number | null;
@@ -113,7 +115,9 @@ export interface VehicleTypeMapping {
 }
 
 export interface SourceSystemInfo {
+  id: number;
   value: string;
+  label: string | null;
   cm_provider: string;
   sync_dispatch: boolean;
 }
@@ -173,4 +177,94 @@ export type CreateAirportRequest = Omit<Airport, 'id' | 'terminal' | 'lat' | 'ln
   lng?: number;
 };
 export type UpdateAirportRequest = Partial<Omit<CreateAirportRequest, 'iata_code'>>;
+
+// ── Auto Planner ──────────────────────────────────────────────────
+
+export interface AutoVehicle {
+  id: number;
+  code: string;
+  name: string;
+  seats: number;
+  cost: number;
+  tie_break: number;
+  luggage: number;
+  is_active: boolean;
+}
+
+export interface AutoCabinRule {
+  id: number;
+  source_system: string;
+  group_name: string;
+  vehicles: string;
+  max_fill: number;
+  priority: number;
+  share: boolean;
+  by_priority: boolean;
+  pax_per_vehicle: string | null;
+  min_pax_per_vehicle: string | null;
+  classes: string;
+}
+
+export interface AutoSetting {
+  id: number;
+  key: string;
+  value: string;
+  description: string | null;
+}
+
+export interface AutoSettingKey {
+  key: string;
+  description: string;
+}
+
+export interface CallbackOutbox {
+  id: number;
+  event_id: string;
+  request_ref: string;
+  unit_key: string;
+  seq: number;
+  source_system: string | null;
+  status: 'pending' | 'sent' | 'dead';
+  attempts: number;
+  next_attempt_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export interface CallbackOutboxResponse {
+  items: CallbackOutbox[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface PriorityRuleCheck {
+  tenant_code: string | null;
+  is_ride: boolean;
+  free_count: number | null;
+  error: string | null;
+}
+
+export interface BookingAttempt {
+  id: number;
+  version: number;
+  status: string | null;
+  cm_provider: string | null;
+  cm_order_id: string | null;
+  error_detail: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface AuditEntry {
+  id: number;
+  username: string;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  description: string | null;
+  created_at: string;
+}
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Eye, EyeOff, KeyRound, Pencil, Plus, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
-import api, { errorMessage } from '@/lib/api';
+import api, { autoVehicleApi, errorMessage } from '@/lib/api';
 import { accessKey, useAccess } from '@/lib/access';
 import { ALL_PAGES } from '@/components/layout/nav';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -15,6 +15,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { formatDate } from '@/lib/utils';
+import type { AutoVehicle } from '@/types';
 
 interface ConsoleUser {
   id: number;
@@ -25,7 +26,11 @@ interface ConsoleUser {
   created_at: string | null;
   /** null = unrestricted (administrators, or accounts nobody has configured yet). */
   allowed_pages: string[] | null;
+  allowed_vehicle_codes: string[] | null;
+  allowed_vendor_ids: number[] | null;
 }
+
+interface VendorOption { id: number; name: string; code: string; cm_provider: string; }
 
 interface FormState {
   username: string;
@@ -34,9 +39,14 @@ interface FormState {
   is_admin: boolean;
   is_active: boolean;
   pages: string[];
+  vehicle_codes: string[] | null;
+  vendor_ids: number[] | null;
 }
 
-const EMPTY: FormState = { username: '', email: '', password: '', is_admin: false, is_active: true, pages: [] };
+const EMPTY: FormState = {
+  username: '', email: '', password: '', is_admin: false, is_active: true,
+  pages: [], vehicle_codes: null, vendor_ids: null,
+};
 const PAGE_LABEL: Record<string, string> = Object.fromEntries(ALL_PAGES.flatMap((g) => g.items.map((i) => [i.key, i.name])));
 const ALL_KEYS = ALL_PAGES.flatMap((g) => g.items.map((i) => i.key));
 const USERS_KEY = ['console-users'] as const;
@@ -117,12 +127,122 @@ function AccessPicker({ value, onChange }: { value: string[]; onChange: (pages: 
   );
 }
 
+function VehicleCodePicker({ value, onChange, vehicles }: {
+  value: string[] | null;
+  onChange: (codes: string[] | null) => void;
+  vehicles: AutoVehicle[];
+}) {
+  const restricted = value !== null;
+  const set = useMemo(() => new Set(value ?? []), [value]);
+
+  return (
+    <fieldset>
+      <div className="flex items-center justify-between mb-2">
+        <legend className="text-xs font-semibold text-text-primary">Vehicle code access</legend>
+      </div>
+      <label className="flex items-center gap-2 mb-2 cursor-pointer">
+        <input
+          type="checkbox"
+          className="h-3.5 w-3.5 rounded border-border accent-[#072D62]"
+          checked={!restricted}
+          onChange={(e) => onChange(e.target.checked ? null : [])}
+        />
+        <span className="text-sm text-text-primary">Unrestricted — can use all vehicle codes</span>
+      </label>
+      {restricted && (
+        <>
+          <div className="flex justify-end gap-3 text-xs mb-1.5">
+            <button type="button" className="text-brand-blue hover:underline" onClick={() => onChange(vehicles.map((v) => v.code))}>Select all</button>
+            <button type="button" className="text-text-tertiary hover:underline" onClick={() => onChange([])}>Clear</button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-ops-bg/60 p-3">
+            {vehicles.map((v) => (
+              <label key={v.code} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-text-primary cursor-pointer hover:bg-ops-card">
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 rounded border-border accent-[#072D62]"
+                  checked={set.has(v.code)}
+                  onChange={(e) => {
+                    const next = new Set(set);
+                    if (e.target.checked) next.add(v.code); else next.delete(v.code);
+                    onChange(Array.from(next));
+                  }}
+                />
+                <span className="font-mono text-xs">{v.code}</span>
+                <span className="text-text-tertiary truncate">{v.name}</span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-text-tertiary">{value?.length ?? 0} of {vehicles.length} codes selected.</p>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+function VendorPicker({ value, onChange, vendors }: {
+  value: number[] | null;
+  onChange: (ids: number[] | null) => void;
+  vendors: VendorOption[];
+}) {
+  const restricted = value !== null;
+  const set = useMemo(() => new Set(value ?? []), [value]);
+
+  return (
+    <fieldset>
+      <div className="flex items-center justify-between mb-2">
+        <legend className="text-xs font-semibold text-text-primary">Vendor access</legend>
+      </div>
+      <label className="flex items-center gap-2 mb-2 cursor-pointer">
+        <input
+          type="checkbox"
+          className="h-3.5 w-3.5 rounded border-border accent-[#072D62]"
+          checked={!restricted}
+          onChange={(e) => onChange(e.target.checked ? null : [])}
+        />
+        <span className="text-sm text-text-primary">Unrestricted — can use all vendors</span>
+      </label>
+      {restricted && (
+        <>
+          <div className="flex justify-end gap-3 text-xs mb-1.5">
+            <button type="button" className="text-brand-blue hover:underline" onClick={() => onChange(vendors.map((v) => v.id))}>Select all</button>
+            <button type="button" className="text-text-tertiary hover:underline" onClick={() => onChange([])}>Clear</button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-ops-bg/60 p-3">
+            {vendors.map((v) => (
+              <label key={v.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-text-primary cursor-pointer hover:bg-ops-card">
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 rounded border-border accent-[#072D62]"
+                  checked={set.has(v.id)}
+                  onChange={(e) => {
+                    const next = new Set(set);
+                    if (e.target.checked) next.add(v.id); else next.delete(v.id);
+                    onChange(Array.from(next));
+                  }}
+                />
+                <span className="truncate font-medium">{v.name}</span>
+                <span className="font-mono text-xs text-text-tertiary">{v.code}</span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-text-tertiary">{value?.length ?? 0} of {vendors.length} vendors selected.</p>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 export default function UsersPage() {
   const qc = useQueryClient();
   const { addToast } = useToast();
   const { me } = useAccess();
 
   const list = useQuery({ queryKey: USERS_KEY, queryFn: () => api.get<ConsoleUser[]>('/admin/users').then((r) => r.data) });
+  const vehiclesQuery = useQuery({ queryKey: ['auto-vehicles-all'], queryFn: () => autoVehicleApi.list({}).then((r) => r.data), staleTime: 60_000 });
+  const vendorsQuery = useQuery({ queryKey: ['vendors-all'], queryFn: () => api.get<VendorOption[]>('/vendors').then((r) => r.data), staleTime: 60_000 });
+  const allVehicles: AutoVehicle[] = vehiclesQuery.data ?? [];
+  const allVendors: VendorOption[] = vendorsQuery.data ?? [];
 
   const [editing, setEditing] = useState<ConsoleUser | null>(null);
   const [open, setOpen] = useState(false);
@@ -143,7 +263,16 @@ export default function UsersPage() {
   };
   const openEdit = (u: ConsoleUser) => {
     setEditing(u);
-    setForm({ username: u.username, email: u.email, password: '', is_admin: u.is_admin, is_active: u.is_active, pages: u.allowed_pages ?? [] });
+    setForm({
+      username: u.username,
+      email: u.email,
+      password: '',
+      is_admin: u.is_admin,
+      is_active: u.is_active,
+      pages: u.allowed_pages ?? [],
+      vehicle_codes: u.allowed_vehicle_codes,
+      vendor_ids: u.allowed_vendor_ids,
+    });
     setFormError('');
     setShowPw(false);
     setOpen(true);
@@ -159,7 +288,11 @@ export default function UsersPage() {
       if (editing) {
         const body: Record<string, unknown> = { email: form.email.trim(), is_active: form.is_active, is_admin: form.is_admin };
         if (form.password) body.password = form.password;
-        if (!form.is_admin) body.allowed_pages = form.pages;
+        if (!form.is_admin) {
+          body.allowed_pages = form.pages;
+          body.allowed_vehicle_codes = form.vehicle_codes;
+          body.allowed_vendor_ids = form.vendor_ids;
+        }
         return api.patch(`/admin/users/${editing.id}`, body);
       }
       return api.post('/admin/users', {
@@ -168,7 +301,9 @@ export default function UsersPage() {
         password: form.password,
         is_admin: form.is_admin,
         is_active: form.is_active,
-        allowed_pages: form.is_admin ? [] : form.pages,
+        allowed_pages: form.is_admin ? null : form.pages,
+        allowed_vehicle_codes: form.is_admin ? null : form.vehicle_codes,
+        allowed_vendor_ids: form.is_admin ? null : form.vendor_ids,
       });
     },
     onSuccess: () => {
@@ -307,9 +442,21 @@ export default function UsersPage() {
           </div>
 
           {form.is_admin ? (
-            <p className="rounded-xl bg-gold-soft px-3 py-2.5 text-sm text-text-primary">Administrators can open every page and manage users, so there is nothing to pick.</p>
+            <p className="rounded-xl bg-gold-soft px-3 py-2.5 text-sm text-text-primary">Administrators have unrestricted access to all pages, vehicles and vendors.</p>
           ) : (
-            <AccessPicker value={form.pages} onChange={(p) => set('pages', p)} />
+            <div className="space-y-5">
+              <AccessPicker value={form.pages} onChange={(p) => set('pages', p)} />
+              <VehicleCodePicker
+                value={form.vehicle_codes}
+                onChange={(v) => set('vehicle_codes', v)}
+                vehicles={allVehicles}
+              />
+              <VendorPicker
+                value={form.vendor_ids}
+                onChange={(v) => set('vendor_ids', v)}
+                vendors={allVendors}
+              />
+            </div>
           )}
 
           <div className="flex justify-end gap-2 pt-2">

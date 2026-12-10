@@ -57,6 +57,7 @@ export function getSourceSystemLabel(sourceSystem: string): string {
     aix_irrops: 'AIX IRROPS',
     ix_irrops: 'IX IRROPS',
     ey_class: 'EY Class',
+    '6e_irrops': 'IndiGo IRROPS',
   };
   return labels[sourceSystem] || sourceSystem;
 }

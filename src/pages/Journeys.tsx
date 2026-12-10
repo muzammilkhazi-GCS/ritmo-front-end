@@ -67,6 +67,7 @@ const actions: RowAction<Journey>[] = [
 export default function JourneysPage() {
   return (
     <ResourcePage<Journey>
+      eyebrow="Fleet"
       title="Journeys"
       description="Vehicle and driver assignments for fleet requests"
       noun="Journey"

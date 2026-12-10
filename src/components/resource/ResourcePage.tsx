@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Pencil, Trash2, RefreshCw, Inbox } from 'lucide-react';
-import api, { errorMessage } from '@/lib/api';
+import api, { auditApi, errorMessage } from '@/lib/api';
 import { queryKeys } from '@/lib/queries';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -51,6 +51,7 @@ export interface RowAction<T> {
 interface Props<T extends { id: number | string }> {
   title: string;
   description: string;
+  eyebrow?: string;
   noun: string;
   /** Collection endpoint, e.g. "/fleet/". Items live at `${endpoint}/${id}`. */
   endpoint: string;
@@ -66,6 +67,8 @@ interface Props<T extends { id: number | string }> {
   editableKeys?: string[];
   /** One line shown in the empty state to explain what a first entry is for. */
   emptyHint?: string;
+  /** Resource type written to the audit log (e.g. "auto_vehicle"). Derived from endpoint if omitted. */
+  resourceType?: string;
 }
 
 type Option = { value: string; label: string };
@@ -78,9 +81,15 @@ function toDatetimeLocal(v: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function deriveResourceType(endpoint: string): string {
+  const seg = endpoint.replace(/\/$/, '').split('/').pop() ?? 'resource';
+  return seg.replace(/-/g, '_').replace(/s$/, '');
+}
+
 export function ResourcePage<T extends { id: number | string }>({
   title,
   description,
+  eyebrow,
   noun,
   endpoint,
   fields,
@@ -93,7 +102,9 @@ export function ResourcePage<T extends { id: number | string }>({
   rowActions = [],
   editableKeys,
   emptyHint,
+  resourceType,
 }: Props<T>) {
+  const auditType = resourceType ?? deriveResourceType(endpoint);
   const { addToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -172,7 +183,8 @@ export function ResourcePage<T extends { id: number | string }>({
       if (fd.type === 'checkbox') payload[fd.key] = !!raw;
       else if (raw === '' || raw === null || raw === undefined) {
         if (editing && !fd.required && !fd.secret) payload[fd.key] = null;
-      } else if (fd.type === 'number' || (fd.type === 'select' && fd.optionsFrom)) payload[fd.key] = Number(raw);
+      } else if (fd.type === 'number') payload[fd.key] = Number(raw);
+      else if (fd.type === 'select' && fd.optionsFrom) payload[fd.key] = raw !== '' && isFinite(Number(raw)) ? Number(raw) : raw;
       else if (fd.type === 'datetime') payload[fd.key] = new Date(raw).toISOString();
       else payload[fd.key] = typeof raw === 'string' ? raw.trim() : raw;
     }
@@ -182,29 +194,34 @@ export function ResourcePage<T extends { id: number | string }>({
   const saveMutation = useMutation({
     mutationFn: (payload: Record<string, any>) =>
       editing ? api[updateMethod](`${base}/${editing.id}`, payload) : api.post(endpoint, payload),
-    onSuccess: () => {
+    onSuccess: (_data, _payload) => {
+      const action = editing ? 'update' : 'create';
+      const rid = editing ? editing.id : (_data as any)?.data?.id;
       addToast({ type: 'success', title: `${noun} ${editing ? 'updated' : 'created'}` });
       setOpen(false);
       refreshList();
+      auditApi.log({ action, resource_type: auditType, resource_id: rid, description: `${action === 'update' ? 'Updated' : 'Created'} ${noun.toLowerCase()} ${rid ?? ''}`.trim() });
     },
     onError: (err) => setFormError(errorMessage(err, `Failed to save ${noun}`)),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (row: T) => api.delete(`${base}/${row.id}`),
-    onSuccess: () => {
+    onSuccess: (_d, row) => {
       addToast({ type: 'success', title: `${noun} deleted` });
       setToDelete(null);
       refreshList();
+      auditApi.log({ action: 'delete', resource_type: auditType, resource_id: row.id, description: `Deleted ${noun.toLowerCase()} ${row.id}` });
     },
     onError: (err) => addToast({ type: 'error', title: `Failed to delete ${noun}`, message: errorMessage(err) }),
   });
 
   const actionMutation = useMutation({
     mutationFn: ({ action, row }: { action: RowAction<T>; row: T }) => action.run(row),
-    onSuccess: (_d, { action }) => {
+    onSuccess: (_d, { action, row }) => {
       addToast({ type: 'success', title: `${action.label} done` });
       refreshList();
+      auditApi.log({ action: 'action', resource_type: auditType, resource_id: (row as any).id, description: `${action.label} on ${noun.toLowerCase()} ${(row as any).id}` });
     },
     onError: (err, { action }) => addToast({ type: 'error', title: `${action.label} failed`, message: errorMessage(err) }),
   });
@@ -287,10 +304,11 @@ export function ResourcePage<T extends { id: number | string }>({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-rise-in">
       <PageHeader
         title={title}
         description={description}
+        eyebrow={eyebrow}
         actions={
           <>
             <Button variant="secondary" onClick={() => list.refetch()} loading={list.isFetching && !list.isLoading} aria-label="Refresh">
@@ -307,7 +325,7 @@ export function ResourcePage<T extends { id: number | string }>({
       />
 
       {list.isError && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700" role="alert">
+        <div className="p-3 rounded-lg bg-danger-soft border border-danger/20 text-sm text-danger" role="alert">
           {errorMessage(list.error, `Failed to load ${noun}s`)}
         </div>
       )}

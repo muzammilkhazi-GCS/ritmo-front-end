@@ -21,6 +21,7 @@ const fields: FieldDef[] = [
 export default function VendorsPage() {
   return (
     <ResourcePage<Vendor>
+      eyebrow="Routing"
       title="Vendors"
       description="Vendors registered with each channel manager; referenced by priority rules"
       noun="Vendor"

@@ -3,7 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { canOpen, firstPage, navigationFor, type Access } from '@/components/layout/nav';
 
-export interface MyAccess { username: string; email: string; is_admin: boolean; allowed_pages: string[] | null }
+export interface MyAccess {
+  username: string;
+  email: string;
+  is_admin: boolean;
+  allowed_pages: string[] | null;
+  /** null = all vehicle codes visible; [] = none; [...] = only listed codes */
+  allowed_vehicle_codes: string[] | null;
+  /** null = all vendors visible; [] = none; [...] = only listed vendor IDs */
+  allowed_vendor_ids: number[] | null;
+}
 
 export const accessKey = ['my-access'] as const;
 

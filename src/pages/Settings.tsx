@@ -1,24 +1,19 @@
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { errorMessage } from '@/lib/api';
-import { useMe, useSourceSystems, useVehicleMappings } from '@/lib/queries';
-import type { SourceSystemInfo, VehicleTypeMapping } from '@/types';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
+import { useMe } from '@/lib/queries';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { Table } from '@/components/ui/Table';
 import { useToast } from '@/components/ui/Toast';
-import { getCMProviderLabel, getSourceSystemLabel } from '@/lib/utils';
 
 export default function SettingsPage() {
   const { addToast } = useToast();
   const meQuery = useMe();
-  const systemsQuery = useSourceSystems();
-  const mappingsQuery = useVehicleMappings();
   const me = meQuery.data ?? null;
-  const systems = systemsQuery.data ?? [];
-  const mappings = mappingsQuery.data ?? [];
-  const loading = meQuery.isLoading || systemsQuery.isLoading || mappingsQuery.isLoading;
-  const error = meQuery.error ?? systemsQuery.error ?? mappingsQuery.error;
+  const loading = meQuery.isLoading;
+  const error = meQuery.error;
 
   useEffect(() => {
     if (error) addToast({ type: 'error', title: 'Failed to load settings', message: errorMessage(error) });
@@ -26,8 +21,8 @@ export default function SettingsPage() {
   }, [error]);
 
   return (
-    <div className="space-y-6">
-      <PageHeader eyebrow="Account" title="Settings" description="Your account and read-only routing reference data" />
+    <div className="animate-rise-in space-y-6">
+      <PageHeader eyebrow="Account" title="Settings" description="Your account profile and quick links to routing configuration" />
 
       <Card>
         <CardHeader>
@@ -66,39 +61,32 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card padding="none">
-        <CardHeader className="p-6 pb-4">
-          <CardTitle>Source systems</CardTitle>
-          <CardDescription>Fixed in the backend registry; determines the default CM and dispatch mode</CardDescription>
+      <Card>
+        <CardHeader>
+          <CardTitle>Routing configuration</CardTitle>
         </CardHeader>
-        <Table
-          columns={[
-            { key: 'value', header: 'Source system', render: (r: SourceSystemInfo) => getSourceSystemLabel(r.value) },
-            { key: 'cm_provider', header: 'Default CM', render: (r: SourceSystemInfo) => getCMProviderLabel(r.cm_provider) },
-            { key: 'sync_dispatch', header: 'Dispatch', render: (r: SourceSystemInfo) => (r.sync_dispatch ? 'Synchronous' : 'Scheduled') },
-          ]}
-          data={systems}
-          isLoading={loading}
-          keyExtractor={(r) => r.value}
-        />
-      </Card>
-
-      <Card padding="none">
-        <CardHeader className="p-6 pb-4">
-          <CardTitle>Vehicle type mappings</CardTitle>
-          <CardDescription>How IRROPS vehicle codes translate into each CM&apos;s vocabulary</CardDescription>
-        </CardHeader>
-        <Table
-          columns={[
-            { key: 'source_vehicle_type', header: 'Source vehicle type' },
-            { key: 'cm_provider', header: 'CM', render: (r: VehicleTypeMapping) => getCMProviderLabel(r.cm_provider) },
-            { key: 'cm_vehicle_code', header: 'CM vehicle code', render: (r: VehicleTypeMapping) => <span className="font-mono">{r.cm_vehicle_code}</span> },
-          ]}
-          data={mappings}
-          isLoading={loading}
-          keyExtractor={(r) => String(r.id)}
-          emptyMessage="No mappings configured"
-        />
+        <CardContent>
+          <div className="space-y-1 text-sm">
+            {[
+              { href: '/source-systems', label: 'Source Systems', desc: 'Systems that send bookings — determines default CM and dispatch mode' },
+              { href: '/priorities', label: 'Priority Rules', desc: 'Which channel manager to try first, per source system, airline and airport' },
+              { href: '/vendors', label: 'Vendors', desc: 'Vendor records registered with each channel manager' },
+              { href: '/vehicle-mapping', label: 'Vehicle Mapping', desc: 'Translates RITMO vehicle codes into each CM\'s vocabulary' },
+            ].map(({ href, label, desc }) => (
+              <Link
+                key={href}
+                to={href}
+                className="flex items-center justify-between gap-4 rounded-lg px-3 py-2.5 hover:bg-ops-card2 transition-colors group"
+              >
+                <div>
+                  <span className="font-medium text-text-primary">{label}</span>
+                  <p className="text-xs text-text-secondary mt-0.5">{desc}</p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-text-secondary group-hover:text-brand-blue transition-colors flex-shrink-0" />
+              </Link>
+            ))}
+          </div>
+        </CardContent>
       </Card>
     </div>
   );

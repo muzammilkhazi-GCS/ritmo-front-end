@@ -6,6 +6,7 @@ import { useAccess } from '@/lib/access';
 import { ChevronLeft, ChevronRight, ChevronDown, Menu, LogOut, Search, User, X } from 'lucide-react';
 import { CommandPalette } from './CommandPalette';
 import { crumbsFor, isActivePath, type NavGroup, type NavItem } from './nav';
+import { useDeadCallbackCount } from '@/hooks/useDeadCallbackCount';
 
 interface SidebarProps {
   groups: NavGroup[];
@@ -13,9 +14,11 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  badgeCounts: Record<string, number>;
+  deadCount: number;
 }
 
-function NavLink({ item, narrow, onNavigate }: { item: NavItem; narrow: boolean; onNavigate: () => void }) {
+function NavLink({ item, narrow, onNavigate, badge }: { item: NavItem; narrow: boolean; onNavigate: () => void; badge?: number }) {
   const { pathname } = useLocation();
   const isActive = isActivePath(item.href, pathname);
   return (
@@ -37,12 +40,24 @@ function NavLink({ item, narrow, onNavigate }: { item: NavItem; narrow: boolean;
         style={{ width: '1rem', height: '1rem' }}
         aria-hidden="true"
       />
-      <span className={cn(narrow && 'lg:hidden')}>{item.name}</span>
+      <span className={cn('flex-1 truncate', narrow && 'lg:hidden')}>{item.name}</span>
+      {badge != null && badge > 0 && (
+        <span
+          className={cn(
+            'flex-shrink-0 h-5 min-w-[20px] rounded-full text-[10px] font-bold flex items-center justify-center px-1.5',
+            'bg-accent-gold/25 text-accent-gold ring-1 ring-inset ring-accent-gold/40 animate-pulse',
+            narrow && 'lg:absolute lg:top-0.5 lg:right-0.5 lg:min-w-[14px] lg:h-3.5 lg:text-[8px] lg:px-0.5'
+          )}
+          aria-label={`${badge} pending`}
+        >
+          {narrow ? '' : badge > 99 ? '99+' : badge}
+        </span>
+      )}
     </Link>
   );
 }
 
-export function Sidebar({ groups, collapsed, onToggleCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
+export function Sidebar({ groups, collapsed, onToggleCollapse, mobileOpen, onCloseMobile, badgeCounts, deadCount }: SidebarProps) {
   const narrow = collapsed;
 
   return (
@@ -99,7 +114,7 @@ export function Sidebar({ groups, collapsed, onToggleCollapse, mobileOpen, onClo
             <div key={group.title}>
               <p className={cn('px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/35', narrow && 'lg:hidden')}>{group.title}</p>
               <div className="space-y-0.5">
-                {group.items.map((item) => <NavLink key={item.href} item={item} narrow={narrow} onNavigate={onCloseMobile} />)}
+                {group.items.map((item) => <NavLink key={item.href} item={item} narrow={narrow} onNavigate={onCloseMobile} badge={badgeCounts[item.key]} />)}
               </div>
             </div>
           ))}
@@ -108,15 +123,37 @@ export function Sidebar({ groups, collapsed, onToggleCollapse, mobileOpen, onClo
         <div className="relative px-2 pb-3 flex-shrink-0">
           <div className={cn('mx-2 h-px mb-3 bg-white/[0.08]', narrow && 'mx-1')} />
           {narrow ? (
-            <button
-              onClick={onToggleCollapse}
-              className="hidden lg:flex mt-2 w-full items-center justify-center rounded-xl py-2 text-white/40 hover:text-white hover:bg-white/10 transition-colors"
-              aria-label="Expand sidebar"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+            <div className="relative">
+              <button
+                onClick={onToggleCollapse}
+                className="hidden lg:flex mt-2 w-full items-center justify-center rounded-xl py-2 text-white/40 hover:text-white hover:bg-white/10 transition-colors"
+                aria-label="Expand sidebar"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              {deadCount > 0 && (
+                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-accent-gold animate-pulse pointer-events-none" aria-hidden="true" />
+              )}
+            </div>
           ) : (
-            <p className="mt-3 px-2.5 text-[10px] font-mono uppercase tracking-[0.18em] text-white/25 truncate">v1.0 · Fleet ops</p>
+            <div className="mt-3 px-2.5">
+              {deadCount === 0 ? (
+                <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.18em] text-white/25">
+                  <span className="w-1.5 h-1.5 rounded-full bg-success/50 flex-shrink-0" />
+                  All systems clear
+                </span>
+              ) : (
+                <Link
+                  to="/callback-outbox"
+                  onClick={onCloseMobile}
+                  className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.18em] text-accent-gold/60 hover:text-accent-gold transition-colors duration-150"
+                  title={`${deadCount} dead callback${deadCount !== 1 ? 's' : ''} need attention`}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent-gold animate-pulse flex-shrink-0" />
+                  {deadCount} dead · retry needed
+                </Link>
+              )}
+            </div>
           )}
         </div>
       </aside>
@@ -234,7 +271,9 @@ const COLLAPSE_KEY = 'ritmo.sidebar.collapsed';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
-  const { groups } = useAccess();
+  const { me, groups } = useAccess();
+  const deadCount = useDeadCallbackCount(!!me);
+  const badgeCounts: Record<string, number> = deadCount > 0 ? { 'callback-outbox': deadCount } : {};
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; }
   });
@@ -266,7 +305,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-brand-blue focus:px-4 focus:py-2 focus:text-sm focus:text-white">
         Skip to content
       </a>
-      <Sidebar groups={groups} collapsed={collapsed} onToggleCollapse={toggleCollapse} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
+      <Sidebar groups={groups} collapsed={collapsed} onToggleCollapse={toggleCollapse} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} badgeCounts={badgeCounts} deadCount={deadCount} />
       <div className={cn('transition-all duration-300 ease-expo-out', collapsed ? 'lg:pl-16' : 'lg:pl-60')}>
         <Header onOpenMobile={() => setMobileOpen(true)} onOpenPalette={() => setPaletteOpen(true)} />
         <main id="main" tabIndex={-1} className="p-4 lg:p-8 max-w-[1600px] mx-auto focus:outline-none">{children}</main>

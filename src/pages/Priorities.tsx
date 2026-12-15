@@ -54,7 +54,8 @@ export default function PrioritiesPage() {
     { key: 'waiting_time_seconds', label: 'Wait before failover (s)', type: 'number', required: true },
     { key: 'modify_cutoff_seconds', label: 'Modify cut-off (s)', type: 'number', required: true },
   ], [allowedVendorIds]);
-  const ssLabel = (key: string) => {
+  const ssLabel = (key: string | null | undefined) => {
+    if (!key) return '—';
     const found = sourceSystems?.find((s) => s.value === key.toLowerCase());
     return found?.label || getSourceSystemLabel(key.toLowerCase());
   };

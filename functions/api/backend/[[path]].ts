@@ -1,4 +1,4 @@
-import { type Env, getBackendUrl, missingBackendUrl, parseCookieToken, backendHeaders } from '../../../_lib/backend';
+import { type Env, getBackendUrl, missingBackendUrl, parseCookieToken, backendHeaders } from '../../_lib/backend';
 
 const ALLOWED_PREFIXES = [
   'admin/',

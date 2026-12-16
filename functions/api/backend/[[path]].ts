@@ -1,8 +1,4 @@
-interface Env {
-  BACKEND_URL: string;
-  EXTERNAL_API_KEY: string;
-  API_KEY: string;
-}
+const BACKEND_URL = "https://ritmoadmin.fl8.in";
 
 function parseCookieToken(cookieHeader: string | null): string | undefined {
   if (!cookieHeader) return undefined;
@@ -10,10 +6,8 @@ function parseCookieToken(cookieHeader: string | null): string | undefined {
   return match?.[1];
 }
 
-function backendHeaders(env: Env, token?: string): Record<string, string> {
+function backendHeaders(token?: string): Record<string, string> {
   const h: Record<string, string> = {};
-  if (env.EXTERNAL_API_KEY) h['X-Api-Key'] = env.EXTERNAL_API_KEY;
-  if (env.API_KEY) h['API-Key'] = env.API_KEY;
   if (token) h['Authorization'] = `Bearer ${token}`;
   return h;
 }
@@ -37,19 +31,17 @@ function isAllowedPath(p: string): boolean {
   return ALLOWED_PREFIXES.some((prefix) => p === prefix.replace(/\/$/, '') || p.startsWith(prefix));
 }
 
-export const onRequestAll: PagesFunction<Env> = async ({ request, env, params }) => {
+export const onRequestAll: PagesFunction = async ({ request, params }) => {
   const token = parseCookieToken(request.headers.get('Cookie'));
   if (!token) {
     return Response.json({ detail: 'Not authenticated' }, { status: 401 });
   }
 
-  const backendUrl = (env.BACKEND_URL || '').replace(/\/$/, '');
-
   // Verify session
   let meRes: Response;
   try {
-    meRes = await fetch(`${backendUrl}/admin/me/access`, {
-      headers: backendHeaders(env, token),
+    meRes = await fetch(`${BACKEND_URL}/admin/me/access`, {
+      headers: backendHeaders(token),
     });
   } catch {
     return Response.json({ detail: 'Backend is unreachable' }, { status: 502 });
@@ -76,9 +68,9 @@ export const onRequestAll: PagesFunction<Env> = async ({ request, env, params })
   }
 
   const url = new URL(request.url);
-  const targetUrl = `${backendUrl}/${backendPath}${url.search}`;
+  const targetUrl = `${BACKEND_URL}/${backendPath}${url.search}`;
 
-  const headers = backendHeaders(env, token);
+  const headers = backendHeaders(token);
   const contentType = request.headers.get('Content-Type');
   if (contentType) headers['Content-Type'] = contentType;
 

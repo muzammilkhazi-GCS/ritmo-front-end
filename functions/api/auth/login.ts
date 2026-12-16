@@ -1,20 +1,12 @@
-interface Env {
-  BACKEND_URL: string;
-  EXTERNAL_API_KEY: string;
-  API_KEY: string;
-}
+const BACKEND_URL = "https://ritmoadmin.fl8.in";
 
-function backendHeaders(env: Env, token?: string): Record<string, string> {
-  const h: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (env.EXTERNAL_API_KEY) h['X-Api-Key'] = env.EXTERNAL_API_KEY;
-  if (env.API_KEY) h['API-Key'] = env.API_KEY;
+function backendHeaders(token?: string): Record<string, string> {
+  const h: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) h['Authorization'] = `Bearer ${token}`;
   return h;
 }
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction = async ({ request }) => {
   let body: any;
   try {
     body = await request.json();
@@ -27,15 +19,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return Response.json({ detail: 'Username and password are required' }, { status: 422 });
   }
 
-  // const backendUrl = (env.BACKEND_URL || '').replace(/\/$/, '');
-  const backendUrl = "https://ritmoadmin.fl8.in";
-
-
   let upstream: Response;
   try {
-    upstream = await fetch(`${backendUrl}/auth/login`, {
+    upstream = await fetch(`${BACKEND_URL}/auth/login`, {
       method: 'POST',
-      headers: backendHeaders(env),
+      headers: backendHeaders(),
       body: JSON.stringify({ username, password }),
     });
   } catch {
@@ -51,7 +39,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     );
   }
 
-  const maxAge = 60 * 60 * 8; // 8 hours
+  const maxAge = 60 * 60 * 8;
   const cookie = `ritmo_token=${data.access_token}; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=${maxAge}`;
   return new Response(JSON.stringify({ ok: true }), {
     status: 200,

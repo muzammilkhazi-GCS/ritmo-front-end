@@ -1,16 +1,4 @@
-const BACKEND_URL = "https://ritmoadmin.fl8.in";
-
-function parseCookieToken(cookieHeader: string | null): string | undefined {
-  if (!cookieHeader) return undefined;
-  const match = cookieHeader.match(/(?:^|;\s*)ritmo_token=([^;]+)/);
-  return match?.[1];
-}
-
-function backendHeaders(token?: string): Record<string, string> {
-  const h: Record<string, string> = {};
-  if (token) h['Authorization'] = `Bearer ${token}`;
-  return h;
-}
+import { type Env, getBackendUrl, missingBackendUrl, parseCookieToken, backendHeaders } from '../../../_lib/backend';
 
 const ALLOWED_PREFIXES = [
   'admin/',
@@ -31,18 +19,18 @@ function isAllowedPath(p: string): boolean {
   return ALLOWED_PREFIXES.some((prefix) => p === prefix.replace(/\/$/, '') || p.startsWith(prefix));
 }
 
-export const onRequestAll: PagesFunction = async ({ request, params }) => {
+export const onRequest: PagesFunction<Env> = async ({ request, env, params }) => {
+  const backendUrl = getBackendUrl(env);
+  if (!backendUrl) return missingBackendUrl();
+
   const token = parseCookieToken(request.headers.get('Cookie'));
   if (!token) {
     return Response.json({ detail: 'Not authenticated' }, { status: 401 });
   }
 
-  // Verify session
   let meRes: Response;
   try {
-    meRes = await fetch(`${BACKEND_URL}/admin/me/access`, {
-      headers: backendHeaders(token),
-    });
+    meRes = await fetch(`${backendUrl}/admin/me/access`, { headers: backendHeaders(token) });
   } catch {
     return Response.json({ detail: 'Backend is unreachable' }, { status: 502 });
   }
@@ -68,14 +56,12 @@ export const onRequestAll: PagesFunction = async ({ request, params }) => {
   }
 
   const url = new URL(request.url);
-  const targetUrl = `${BACKEND_URL}/${backendPath}${url.search}`;
-
+  const targetUrl = `${backendUrl}/${backendPath}${url.search}`;
   const headers = backendHeaders(token);
   const contentType = request.headers.get('Content-Type');
   if (contentType) headers['Content-Type'] = contentType;
 
   const hasBody = !['GET', 'HEAD'].includes(request.method);
-
   let upstream: Response;
   try {
     upstream = await fetch(targetUrl, {
@@ -93,12 +79,7 @@ export const onRequestAll: PagesFunction = async ({ request, params }) => {
   const disposition = upstream.headers.get('Content-Disposition');
   if (disposition) responseHeaders.set('Content-Disposition', disposition);
 
-  if (upstream.status === 204) {
-    return new Response(null, { status: 204, headers: responseHeaders });
-  }
+  if (upstream.status === 204) return new Response(null, { status: 204, headers: responseHeaders });
 
-  return new Response(upstream.body, {
-    status: upstream.status,
-    headers: responseHeaders,
-  });
+  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 };

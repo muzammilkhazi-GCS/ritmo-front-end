@@ -1,4 +1,4 @@
-export const onRequestPost: PagesFunction = async () => {
+export const onRequest: PagesFunction = async () => {
   return new Response(JSON.stringify({ ok: true }), {
     status: 200,
     headers: {

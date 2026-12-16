@@ -1,12 +1,9 @@
-const BACKEND_URL = "https://ritmoadmin.fl8.in";
+import { type Env, getBackendUrl, missingBackendUrl } from '../../_lib/backend';
 
-function backendHeaders(token?: string): Record<string, string> {
-  const h: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) h['Authorization'] = `Bearer ${token}`;
-  return h;
-}
+export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
+  const backendUrl = getBackendUrl(env);
+  if (!backendUrl) return missingBackendUrl();
 
-export const onRequestPost: PagesFunction = async ({ request }) => {
   let body: any;
   try {
     body = await request.json();
@@ -21,9 +18,9 @@ export const onRequestPost: PagesFunction = async ({ request }) => {
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${BACKEND_URL}/auth/login`, {
+    upstream = await fetch(`${backendUrl}/auth/login`, {
       method: 'POST',
-      headers: backendHeaders(),
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     });
   } catch {
@@ -43,9 +40,6 @@ export const onRequestPost: PagesFunction = async ({ request }) => {
   const cookie = `ritmo_token=${data.access_token}; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=${maxAge}`;
   return new Response(JSON.stringify({ ok: true }), {
     status: 200,
-    headers: {
-      'Content-Type': 'application/json',
-      'Set-Cookie': cookie,
-    },
+    headers: { 'Content-Type': 'application/json', 'Set-Cookie': cookie },
   });
 };

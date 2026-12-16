@@ -27,7 +27,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return Response.json({ detail: 'Username and password are required' }, { status: 422 });
   }
 
-  const backendUrl = (env.BACKEND_URL || '').replace(/\/$/, '');
+  // const backendUrl = (env.BACKEND_URL || '').replace(/\/$/, '');
+  const backendUrl = "https://ritmoadmin.fl8.in";
+
 
   let upstream: Response;
   try {

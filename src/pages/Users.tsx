@@ -286,7 +286,7 @@ export default function UsersPage() {
   const save = useMutation({
     mutationFn: async () => {
       if (editing) {
-        const body: Record<string, unknown> = { email: form.email.trim(), is_active: form.is_active, is_admin: form.is_admin };
+        const body: Record<string, unknown> = { username: form.username.trim(), email: form.email.trim(), is_active: form.is_active, is_admin: form.is_admin };
         if (form.password) body.password = form.password;
         if (!form.is_admin) {
           body.allowed_pages = form.pages;
@@ -329,7 +329,7 @@ export default function UsersPage() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing && !form.username.trim()) return setFormError('Username is required');
+    if (!form.username.trim()) return setFormError('Username is required');
     if (!form.email.trim()) return setFormError('Email is required');
     if (!editing && form.password.length < 8) return setFormError('Password must be at least 8 characters');
     if (editing && form.password && form.password.length < 8) return setFormError('Password must be at least 8 characters');
@@ -401,7 +401,7 @@ export default function UsersPage() {
           {formError && <div className="p-3 rounded-lg bg-danger-soft border border-danger/20 text-sm text-danger" role="alert">{formError}</div>}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Username" value={form.username} onChange={(e) => set('username', e.target.value)} disabled={!!editing} autoComplete="off" placeholder="e.g. priya.sharma" />
+            <Input label="Username" value={form.username} onChange={(e) => set('username', e.target.value)} autoComplete="off" placeholder="e.g. priya.sharma" />
             <Input label="Email" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} autoComplete="off" placeholder="name@company.com" />
           </div>
 

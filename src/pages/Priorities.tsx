@@ -47,7 +47,7 @@ export default function PrioritiesPage() {
         label: (v) => `${v.name} (${v.code})`,
         filter: (v, form) =>
           v.is_active &&
-          v.cm_provider === form.cm_provider &&
+          (v.cm_provider ?? '').toLowerCase() === (form.cm_provider ?? '').toLowerCase() &&
           (allowedVendorIds === null || allowedVendorIds.includes(v.id)),
       },
     },

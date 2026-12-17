@@ -31,7 +31,7 @@ function isAllowedPath(p: string): boolean {
   return ALLOWED_PREFIXES.some((prefix) => p === prefix.replace(/\/$/, '') || p.startsWith(prefix));
 }
 
-export const onRequestAll: PagesFunction = async ({ request, params }) => {
+export const onRequest: PagesFunction = async ({ request, params }) => {
   const token = parseCookieToken(request.headers.get('Cookie'));
   if (!token) {
     return Response.json({ detail: 'Not authenticated' }, { status: 401 });

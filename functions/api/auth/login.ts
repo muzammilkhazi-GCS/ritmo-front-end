@@ -1,4 +1,4 @@
-const BACKEND_URL = "https://ritmoadmin.fl8.in";
+const BACKEND_URL = "https://ritmoadmin.rezolv.app";
 
 function backendHeaders(token?: string): Record<string, string> {
   const h: Record<string, string> = { 'Content-Type': 'application/json' };

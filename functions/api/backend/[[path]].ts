@@ -1,4 +1,4 @@
-const BACKEND_URL = "https://ritmoadmin.fl8.in";
+const BACKEND_URL = "https://ritmoadmin.rezolv.app";
 
 function parseCookieToken(cookieHeader: string | null): string | undefined {
   if (!cookieHeader) return undefined;
